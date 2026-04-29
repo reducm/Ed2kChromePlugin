@@ -6,9 +6,17 @@ const magnet_name_regex = /dn=(.+?)&/
 const magnet_regex = /magnet:\?xt=urn:[a-z0-9]+:[a-z0-9]{32,40}(&dn=.+?[&\s])?/gi  //tr不要，查看是否有dn, 用&结束的话，把最后的一个字符去掉
 // 这里去掉g下表，可以获取dn里面的内容
 const each_magnet_regex = /magnet:\?xt=urn:[a-z0-9]+:[a-z0-9]{32,40}(&dn=(.+))?[&\s]/i  //tr不要，查看是否有dn, 用&结束的话，把最后的一个字符去掉
-const magnet_xt_reg = /xt=urn:btih:(.+?)&/
-const magnet_xt_reg_with_no_end = /xt=urn:btih:(.+?)&?/
-const magnet_dn_reg = /dn=(.+?)[\"&]/
+const magnet_xt_reg = /xt=urn:btih:(.+?)(?:&|$)/
+const magnet_xt_reg_with_no_end = /xt=urn:btih:(.+?)(?:&|$)/
+const magnet_dn_reg = /dn=(.+?)(?:[\"&]|$)/
+
+const FILE_EXTENSIONS = [
+    ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", // Video
+    ".mp3", ".wav", ".flac", // Audio
+    ".zip", ".rar", ".7z", ".tar", ".gz", // Archive
+    ".pdf", ".epub", ".mobi", // Document
+    ".exe", ".dmg", ".apk", ".pkg", ".deb" // App/Binary
+]
 
 
 interface DispatchMessageType {
@@ -49,8 +57,7 @@ class MagnetLink implements Link {
 
         let countName: string = ""
         try {
-            let magnetObj = getDnByMagLink(link)
-            countName = magnetObj.dn as string
+            countName = getDnByMagLink(link)
         } catch (e) {
             // do nothing
         }
@@ -114,6 +121,32 @@ class Ed2kLink implements Link {
     }
 }
 
+class FileLink implements Link {
+    link: string
+    fileName: string
+    fileSize?: string
+    sequence: number
+
+    constructor(link: string, sequence: number, name?: string) {
+        this.link = link
+        this.sequence = sequence + 1
+        
+        if (name) {
+            this.fileName = name
+        } else {
+            // Try to extract filename from URL
+            try {
+                const url = new URL(link)
+                const pathname = url.pathname
+                const lastSlash = pathname.lastIndexOf('/')
+                this.fileName = pathname.substring(lastSlash + 1) || link
+            } catch (e) {
+                this.fileName = link
+            }
+        }
+        return this
+    }
+}
 
 // 例如http://goubo.io/tv/603757f5b446a37527f4bfc3, 打开console, document.body.innerHTML 字符串复制到这里，修改App.vue下的sendToContentScript方法，即可mock
 const TestString = ""
@@ -129,6 +162,8 @@ export {
     each_magnet_regex,
     magnet_name_regex,
     Ed2kLink,
+    FileLink,
+    FILE_EXTENSIONS,
     TestString,
     magnet_xt_reg,
     magnet_dn_reg,
